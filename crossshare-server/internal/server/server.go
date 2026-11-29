@@ -218,7 +218,7 @@ func New(p Params) *http.Server {
 					return err
 				}
 			}
-			p.Logger.Info().Str("version", string(p.Version)).Str("addr", addr).Msg("starting HTTP server")
+			logStartupConfig(p.Logger, p.Config, p.Version, addr)
 			go func() {
 				var err error
 				if p.Config.Server.TLSEnable {
@@ -239,4 +239,24 @@ func New(p Params) *http.Server {
 	})
 
 	return srv
+}
+
+func logStartupConfig(logger zerolog.Logger, cfg *config.Config, version Version, addr string) {
+	storageType := cfg.Storage.Type
+	if storageType == "" {
+		storageType = "redis"
+	}
+
+	// 仅逐项记录非敏感配置，避免输出包含密码或密钥的完整配置对象。
+	event := logger.Info().
+		Str("version", string(version)).
+		Str("addr", addr).
+		Int("port", cfg.Server.Port).
+		Str("storage_type", storageType).
+		Bool("tls_enabled", cfg.Server.TLSEnable).
+		Str("data_dir", cfg.Server.DataDir)
+	if storageType == "redis" {
+		event.Str("redis_addr", cfg.Redis.Addr).Int("redis_db", cfg.Redis.DB)
+	}
+	event.Msg("starting HTTP server")
 }

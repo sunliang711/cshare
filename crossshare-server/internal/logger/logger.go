@@ -20,6 +20,8 @@ func New() zerolog.Logger {
 	output := zerolog.ConsoleWriter{
 		Out:        os.Stdout,
 		TimeFormat: time.RFC3339,
+		// 日志采集端可能原样显示 ANSI 转义码，统一输出无颜色文本。
+		NoColor: true,
 	}
 	return zerolog.New(output).
 		With().
