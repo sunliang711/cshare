@@ -3,6 +3,7 @@ import { Clock, KeyRound, RefreshCw, Save, Shield } from 'lucide-react'
 import { api, formatBytes } from '../api'
 import { LoadingState } from '../components/Feedback'
 import { SecretField } from '../components/SecretField'
+import { TimezoneSelect } from '../components/TimezoneSelect'
 import { useToast } from '../components/Toast'
 import { useI18n } from '../contexts/I18nContext'
 import type { SystemSettings } from '../types'
@@ -12,20 +13,6 @@ interface UnitOption {
   label: string
   factor: number
 }
-
-const COMMON_TIMEZONES = [
-  'UTC',
-  'Asia/Shanghai',
-  'Asia/Singapore',
-  'Asia/Tokyo',
-  'Asia/Hong_Kong',
-  'Asia/Seoul',
-  'Europe/London',
-  'Europe/Berlin',
-  'America/New_York',
-  'America/Los_Angeles',
-  'Australia/Sydney',
-]
 
 function pickBestUnit(raw: number, units: UnitOption[]): UnitOption {
   if (raw > 0) {
@@ -422,20 +409,11 @@ export const SettingsPage: React.FC = () => {
                 <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
                   {t('settings.cronTimezone')}
                 </label>
-                <input
-                  type="text"
-                  list="cron-timezone-presets"
-                  required
+                <TimezoneSelect
                   value={form.cron_timezone}
                   placeholder={t('settings.cronTimezonePlaceholder')}
-                  onChange={(e) => setForm((f) => ({ ...f, cron_timezone: e.target.value }))}
-                  className="w-full max-w-xs px-3 py-2 border rounded-xl text-xs font-mono"
+                  onChange={(tz) => setForm((f) => ({ ...f, cron_timezone: tz }))}
                 />
-                <datalist id="cron-timezone-presets">
-                  {COMMON_TIMEZONES.map((tz) => (
-                    <option key={tz} value={tz} />
-                  ))}
-                </datalist>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5 leading-5">
                   {t('settings.cronTimezoneTip')}
                 </p>
