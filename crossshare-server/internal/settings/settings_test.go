@@ -34,6 +34,7 @@ func TestManagerPersistenceAndHotReload(t *testing.T) {
 	cur := mgr.Get()
 	assert.Equal(t, 600, cur.DefaultTTL)
 	assert.False(t, cur.ClientAuthEnable)
+	assert.Equal(t, "UTC", cur.CronTimezone)
 
 	next := cur
 	next.DefaultTTL = 1200
@@ -41,11 +42,13 @@ func TestManagerPersistenceAndHotReload(t *testing.T) {
 	next.ClientAuthEnable = true
 	next.ClientJWTSecret = "jwt-secret-xyz"
 	next.RateLimitRPM = 45
+	next.CronTimezone = "Asia/Shanghai"
 
 	require.NoError(t, mgr.Update(context.Background(), next, "admin"))
 	assert.Equal(t, 1200, notified.DefaultTTL)
 	assert.True(t, notified.ClientAuthEnable)
 	assert.Equal(t, "jwt-secret-xyz", notified.ClientJWTSecret)
+	assert.Equal(t, "Asia/Shanghai", notified.CronTimezone)
 
 	// Re-open manager and confirm encrypted secret + settings round-trip
 	mgr2, err := NewManager(store, cipher)
@@ -57,6 +60,7 @@ func TestManagerPersistenceAndHotReload(t *testing.T) {
 	assert.True(t, got.HasClientJWTSecret)
 	assert.Equal(t, "jwt-secret-xyz", got.ClientJWTSecret)
 	assert.Equal(t, 45, got.RateLimitRPM)
+	assert.Equal(t, "Asia/Shanghai", got.CronTimezone)
 }
 
 func TestManagerValidation(t *testing.T) {
@@ -66,4 +70,10 @@ func TestManagerValidation(t *testing.T) {
 	bad.ClientJWTSecret = ""
 	err := mgr.Update(context.Background(), bad, "admin")
 	assert.Error(t, err)
+
+	for _, badTZ := range []string{"", "   ", "Local", "Mars/Olympus"} {
+		tzCfg := mgr.Get()
+		tzCfg.CronTimezone = badTZ
+		assert.Error(t, mgr.Update(context.Background(), tzCfg, "admin"), "expected error for timezone %q", badTZ)
+	}
 }

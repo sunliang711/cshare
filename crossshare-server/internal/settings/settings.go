@@ -3,8 +3,11 @@ package settings
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
+	"time"
+	_ "time/tzdata"
 
 	"go.uber.org/fx"
 
@@ -61,6 +64,7 @@ func (m *Manager) Update(ctx context.Context, next db.SystemSettings, updatedBy 
 	if err := validate(next); err != nil {
 		return err
 	}
+	next.CronTimezone = strings.TrimSpace(next.CronTimezone)
 	next.HasClientJWTSecret = next.ClientJWTSecret != ""
 
 	if m.store != nil {
@@ -125,5 +129,31 @@ func validate(s db.SystemSettings) error {
 	if s.AuditRetentionDays <= 0 {
 		return errors.New("audit_retention_days must be > 0")
 	}
+	if _, _, err := ParseCronTimezone(s.CronTimezone); err != nil {
+		return err
+	}
 	return nil
+}
+
+// ParseCronTimezone validates an IANA timezone name (rejecting empty or "Local")
+// and returns the loaded *time.Location and trimmed timezone name.
+func ParseCronTimezone(raw string) (*time.Location, string, error) {
+	tz := strings.TrimSpace(raw)
+	if tz == "" || strings.EqualFold(tz, "Local") {
+		return nil, "", errors.New("cron_timezone must be a valid IANA timezone (e.g. UTC, Asia/Shanghai)")
+	}
+	loc, err := time.LoadLocation(tz)
+	if err != nil {
+		return nil, "", fmt.Errorf("invalid cron_timezone %q: %w", tz, err)
+	}
+	return loc, tz, nil
+}
+
+// LoadCronLocation resolves tz to a *time.Location, falling back to time.UTC if invalid.
+func LoadCronLocation(tz string) *time.Location {
+	loc, _, err := ParseCronTimezone(tz)
+	if err != nil {
+		return time.UTC
+	}
+	return loc
 }

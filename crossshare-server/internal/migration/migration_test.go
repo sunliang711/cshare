@@ -34,6 +34,7 @@ func TestExportInspectImport_EncryptedAndPlain(t *testing.T) {
 	s.DefaultTTL = 1800
 	s.ClientAuthEnable = true
 	s.ClientJWTSecret = "jwt-secret-cross-env"
+	s.CronTimezone = "Asia/Shanghai"
 	require.NoError(t, srcStore.UpdateSystemSettings(ctx, srcCipher, s, "alice"))
 
 	hash, err := crypto.HashPassword("password123")
@@ -92,6 +93,7 @@ func TestExportInspectImport_EncryptedAndPlain(t *testing.T) {
 	assert.Equal(t, 1800, gotSettings.DefaultTTL)
 	assert.True(t, gotSettings.ClientAuthEnable)
 	assert.Equal(t, "jwt-secret-cross-env", gotSettings.ClientJWTSecret)
+	assert.Equal(t, "Asia/Shanghai", gotSettings.CronTimezone)
 
 	dstJob, err := dstStore.GetCronJobByKey(ctx, "safekeep_backup")
 	require.NoError(t, err)

@@ -130,6 +130,27 @@ export function formatTime(iso?: string): string {
   return d.toLocaleString()
 }
 
+export function formatTimeInTimezone(iso?: string, timeZone?: string, lang: 'zh' | 'en' = 'zh'): string {
+  if (!iso) return '—'
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return iso
+  if (!timeZone) return d.toLocaleString()
+  try {
+    return new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : 'zh-CN', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    }).format(d)
+  } catch {
+    return d.toLocaleString()
+  }
+}
+
 export const api = {
   setupStatus: () =>
     request<{ initialized: boolean; version: string; reset_admin_env_active?: boolean }>('/setup/status'),
@@ -187,9 +208,9 @@ export const api = {
     return downloadFile(`/audit-logs/export?${qs.toString()}`, `crossshare-audit-logs.${format}`)
   },
 
-  listCronJobs: () => request<{ items: CronJob[] }>('/cron-jobs'),
+  listCronJobs: () => request<{ items: CronJob[]; timezone?: string }>('/cron-jobs'),
   previewCron: (schedule: string) =>
-    request<{ next_runs: string[] }>('/cron-jobs/preview', {
+    request<{ next_runs: string[]; timezone?: string }>('/cron-jobs/preview', {
       method: 'POST',
       body: JSON.stringify({ schedule }),
     }),

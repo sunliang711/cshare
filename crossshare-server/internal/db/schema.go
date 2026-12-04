@@ -252,6 +252,7 @@ func (s *Store) seedDefaults(ctx context.Context) error {
 		"client_jwt_secret_encrypted": "",
 		"audit_client_ops":            d.AuditClientOps,
 		"audit_retention_days":        d.AuditRetentionDays,
+		"cron_timezone":               d.CronTimezone,
 	}
 	for k, v := range defaults {
 		raw, err := json.Marshal(v)

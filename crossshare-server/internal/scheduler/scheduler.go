@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	_ "time/tzdata"
 
 	"github.com/robfig/cron/v3"
 	"github.com/rs/zerolog"
@@ -64,6 +65,14 @@ func ValidateCron(expr string) error {
 }
 
 func PreviewCron(expr string, count int) ([]time.Time, error) {
+	return PreviewCronInLocation(expr, count, time.UTC)
+}
+
+func PreviewCronInLocation(expr string, count int, loc *time.Location) ([]time.Time, error) {
+	return previewCronFrom(expr, count, loc, time.Now())
+}
+
+func previewCronFrom(expr string, count int, loc *time.Location, now time.Time) ([]time.Time, error) {
 	expr = strings.TrimSpace(expr)
 	if expr == "" {
 		return nil, errors.New("cron expression is required")
@@ -72,17 +81,23 @@ func PreviewCron(expr string, count int) ([]time.Time, error) {
 	if err != nil {
 		return nil, err
 	}
+	if loc == nil {
+		loc = time.UTC
+	}
 	if count <= 0 {
 		count = 5
 	}
+	if count > 20 {
+		count = 20
+	}
 	out := make([]time.Time, 0, count)
-	at := time.Now()
+	at := now.In(loc)
 	for i := 0; i < count; i++ {
 		at = sched.Next(at)
 		if at.IsZero() {
 			break
 		}
-		out = append(out, at)
+		out = append(out, at.UTC())
 	}
 	return out, nil
 }
@@ -139,6 +154,7 @@ type Engine struct {
 
 	mu         sync.Mutex
 	c          *cron.Cron
+	locName    string
 	entryIDs   map[string]cron.EntryID
 	running    map[string]bool
 	appCtx     context.Context
@@ -185,7 +201,7 @@ func NewEngine(
 	logger zerolog.Logger,
 ) *Engine {
 	appCtx, cancel := context.WithCancel(context.Background())
-	return &Engine{
+	eng := &Engine{
 		store:      store,
 		storage:    st,
 		p2p:        p2p,
@@ -200,11 +216,37 @@ func NewEngine(
 		appCtx:     appCtx,
 		cancelFunc: cancel,
 	}
+	if settingsMgr != nil {
+		settingsMgr.OnChange(func(next db.SystemSettings) {
+			if err := eng.reloadForTimezone(eng.appCtx, next.CronTimezone); err != nil {
+				eng.logger.Error().Err(err).Str("cron_timezone", next.CronTimezone).Msg("reload scheduler for timezone change failed")
+			}
+		})
+	}
+	return eng
+}
+
+func (e *Engine) Location() *time.Location {
+	if e != nil && e.settings != nil {
+		return settings.LoadCronLocation(e.settings.Get().CronTimezone)
+	}
+	return time.UTC
+}
+
+func (e *Engine) Timezone() string {
+	if e != nil && e.settings != nil {
+		if _, tz, err := settings.ParseCronTimezone(e.settings.Get().CronTimezone); err == nil {
+			return tz
+		}
+	}
+	return db.DefaultSystemSettings().CronTimezone
 }
 
 func (e *Engine) Start() error {
+	loc := e.Location()
 	e.mu.Lock()
-	e.c = cron.New(cron.WithParser(cronParser))
+	e.locName = loc.String()
+	e.c = cron.New(cron.WithParser(cronParser), cron.WithLocation(loc))
 	e.c.Start()
 	e.mu.Unlock()
 
@@ -224,21 +266,41 @@ func (e *Engine) Stop() {
 	}
 }
 
+func (e *Engine) reloadForTimezone(ctx context.Context, tz string) error {
+	loc := settings.LoadCronLocation(tz)
+	e.mu.Lock()
+	if e.c == nil || e.locName == loc.String() {
+		e.mu.Unlock()
+		return nil
+	}
+	e.mu.Unlock()
+	return e.ReloadAll(ctx)
+}
+
 func (e *Engine) ReloadAll(ctx context.Context) error {
 	jobs, err := e.store.ListCronJobs(ctx)
 	if err != nil {
 		return err
 	}
+	loc := e.Location()
 
+	var oldC *cron.Cron
 	e.mu.Lock()
-	defer e.mu.Unlock()
-
 	if e.c == nil {
+		e.mu.Unlock()
 		return nil
 	}
-	for id, entryID := range e.entryIDs {
-		e.c.Remove(entryID)
-		delete(e.entryIDs, id)
+	if e.locName != loc.String() {
+		oldC = e.c
+		e.c = cron.New(cron.WithParser(cronParser), cron.WithLocation(loc))
+		e.c.Start()
+		e.locName = loc.String()
+		e.entryIDs = make(map[string]cron.EntryID)
+	} else {
+		for id, entryID := range e.entryIDs {
+			e.c.Remove(entryID)
+			delete(e.entryIDs, id)
+		}
 	}
 
 	for _, job := range jobs {
@@ -260,6 +322,10 @@ func (e *Engine) ReloadAll(ctx context.Context) error {
 			nxt := entry.Next.UTC()
 			_ = e.store.UpdateCronJobNextRun(ctx, j.ID, &nxt)
 		}
+	}
+	e.mu.Unlock()
+	if oldC != nil {
+		oldC.Stop()
 	}
 	return nil
 }

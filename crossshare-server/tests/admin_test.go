@@ -426,3 +426,88 @@ func TestAdminResetWhenEmptyAndConfigEnv(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, cfg2.Server.ResetAdmin)
 }
+
+func TestAdminCronTimezoneSettingsAndScheduler(t *testing.T) {
+	h := setupFullApp(t, nil)
+	require.NoError(t, h.sched.Start())
+	defer h.sched.Stop()
+
+	initBody, _ := json.Marshal(map[string]string{"username": "admin", "password": "password123"})
+	wInit := doAdminReq(h.router, "POST", "/admin/api/v1/setup/init", bytes.NewReader(initBody), nil, map[string]string{"Content-Type": "application/json"})
+	require.Equal(t, http.StatusCreated, wInit.Code)
+	cookies := wInit.Result().Cookies()
+
+	// Invalid timezone rejected
+	badBody, _ := json.Marshal(map[string]any{
+		"default_ttl":          600,
+		"max_ttl":              86400,
+		"text_json_limit":      1048576,
+		"files_push_limit":     20971520,
+		"max_files_per_push":   20,
+		"ratelimit_enable":     true,
+		"ratelimit_rpm":        20,
+		"client_auth_enable":   false,
+		"audit_client_ops":     true,
+		"audit_retention_days": 90,
+		"cron_timezone":        "Mars/Olympus",
+	})
+	wBad := doAdminReq(h.router, "PUT", "/admin/api/v1/settings", bytes.NewReader(badBody), cookies, map[string]string{"Content-Type": "application/json"})
+	assert.Equal(t, http.StatusBadRequest, wBad.Code)
+
+	// Valid timezone saved and applied immediately to scheduler & preview
+	okBody, _ := json.Marshal(map[string]any{
+		"default_ttl":          600,
+		"max_ttl":              86400,
+		"text_json_limit":      1048576,
+		"files_push_limit":     20971520,
+		"max_files_per_push":   20,
+		"ratelimit_enable":     true,
+		"ratelimit_rpm":        20,
+		"client_auth_enable":   false,
+		"audit_client_ops":     true,
+		"audit_retention_days": 90,
+		"cron_timezone":        "Asia/Shanghai",
+	})
+	wOK := doAdminReq(h.router, "PUT", "/admin/api/v1/settings", bytes.NewReader(okBody), cookies, map[string]string{"Content-Type": "application/json"})
+	require.Equal(t, http.StatusOK, wOK.Code)
+
+	var gotSettings db.SystemSettings
+	require.NoError(t, json.Unmarshal(wOK.Body.Bytes(), &gotSettings))
+	assert.Equal(t, "Asia/Shanghai", gotSettings.CronTimezone)
+
+	// Preview endpoint uses configured timezone
+	prevBody, _ := json.Marshal(map[string]string{"schedule": "0 3 * * *"})
+	wPrev := doAdminReq(h.router, "POST", "/admin/api/v1/cron-jobs/preview", bytes.NewReader(prevBody), cookies, map[string]string{"Content-Type": "application/json"})
+	require.Equal(t, http.StatusOK, wPrev.Code)
+	var prevRes struct {
+		NextRuns []time.Time `json:"next_runs"`
+		Timezone string      `json:"timezone"`
+	}
+	require.NoError(t, json.Unmarshal(wPrev.Body.Bytes(), &prevRes))
+	assert.Equal(t, "Asia/Shanghai", prevRes.Timezone)
+	require.Len(t, prevRes.NextRuns, 5)
+	shanghai, err := time.LoadLocation("Asia/Shanghai")
+	require.NoError(t, err)
+	assert.Equal(t, 3, prevRes.NextRuns[0].In(shanghai).Hour())
+	assert.Equal(t, 19, prevRes.NextRuns[0].UTC().Hour())
+
+	// Cron jobs list returns timezone and updated next_run_at
+	wJobs := doAdminReq(h.router, "GET", "/admin/api/v1/cron-jobs", nil, cookies, nil)
+	require.Equal(t, http.StatusOK, wJobs.Code)
+	var jobsRes struct {
+		Items    []db.CronJob `json:"items"`
+		Timezone string       `json:"timezone"`
+	}
+	require.NoError(t, json.Unmarshal(wJobs.Body.Bytes(), &jobsRes))
+	assert.Equal(t, "Asia/Shanghai", jobsRes.Timezone)
+	var foundAuditCleanup bool
+	for _, j := range jobsRes.Items {
+		if j.JobKey == "cleanup_audit_logs" {
+			foundAuditCleanup = true
+			require.NotNil(t, j.NextRunAt)
+			assert.Equal(t, 2, j.NextRunAt.In(shanghai).Hour())
+			assert.Equal(t, 18, j.NextRunAt.UTC().Hour())
+		}
+	}
+	assert.True(t, foundAuditCleanup)
+}

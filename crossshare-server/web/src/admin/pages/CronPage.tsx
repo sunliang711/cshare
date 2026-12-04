@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { History, Loader2, Play, PlugZap, RefreshCw, Sliders } from 'lucide-react'
-import { api, formatTime } from '../api'
+import { api, formatTime, formatTimeInTimezone } from '../api'
 import { Badge, StatusBadge } from '../components/Badge'
 import { Drawer } from '../components/Drawer'
 import { LoadingState } from '../components/Feedback'
@@ -60,6 +60,7 @@ export const CronPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false })
   const toast = useToast()
 
   const [jobs, setJobs] = useState<CronJob[]>([])
+  const [timezone, setTimezone] = useState('UTC')
   const [loading, setLoading] = useState(true)
   const [runningId, setRunningId] = useState<string | null>(null)
 
@@ -104,6 +105,9 @@ export const CronPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false })
     try {
       const res = await api.listCronJobs()
       setJobs(res.items || [])
+      if (res.timezone) {
+        setTimezone(res.timezone)
+      }
     } catch (e: any) {
       toast.error(e.message)
     } finally {
@@ -124,6 +128,9 @@ export const CronPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false })
     try {
       const res = await api.previewCron(expr)
       setPreviewRuns(res.next_runs || [])
+      if (res.timezone) {
+        setTimezone(res.timezone)
+      }
       setPreviewErr('')
     } catch (e: any) {
       setPreviewRuns([])
@@ -302,10 +309,13 @@ export const CronPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false })
           <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">{t('cron.title')}</h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">{t('cron.subtitle')}</p>
         </div>
-        <button type="button" onClick={load} className="secondary-button">
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-          <span>{t('common.refresh')}</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <Badge tone="slate">{t('cron.timezoneLabel', { tz: timezone })}</Badge>
+          <button type="button" onClick={load} className="secondary-button">
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <span>{t('common.refresh')}</span>
+          </button>
+        </div>
       </div>
 
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
@@ -344,6 +354,7 @@ export const CronPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false })
                       <td className="px-4 py-3.5 whitespace-nowrap">
                         <div className="font-mono text-slate-800 dark:text-slate-200">{job.cron_expr}</div>
                         {humanCron && <div className="text-[11px] text-slate-400 mt-0.5">{humanCron}</div>}
+                        <div className="text-[11px] text-slate-400 font-mono mt-0.5">{timezone}</div>
                       </td>
                       <td className="px-4 py-3.5 whitespace-nowrap">
                         <button
@@ -376,7 +387,7 @@ export const CronPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false })
                         )}
                       </td>
                       <td className="px-4 py-3.5 whitespace-nowrap text-slate-500">
-                        {job.enabled && job.next_run_at ? formatTime(job.next_run_at) : '—'}
+                        {job.enabled && job.next_run_at ? formatTimeInTimezone(job.next_run_at, timezone, lang) : '—'}
                       </td>
                       <td className="px-4 py-3.5 text-right">
                         <div className="flex flex-wrap items-center justify-end gap-1.5">
@@ -506,10 +517,12 @@ export const CronPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false })
               ) : (
                 previewRuns.length > 0 && (
                   <div className="mt-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 space-y-1">
-                    <div className="text-[11px] font-medium text-slate-500">{t('cron.nextRunsPreview')}</div>
+                    <div className="text-[11px] font-medium text-slate-500">
+                      {t('cron.nextRunsPreview')} ({timezone})
+                    </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 font-mono text-[11px] text-slate-600 dark:text-slate-300">
                       {previewRuns.map((iso) => (
-                        <div key={iso}>{formatTime(iso)}</div>
+                        <div key={iso}>{formatTimeInTimezone(iso, timezone, lang)}</div>
                       ))}
                     </div>
                   </div>

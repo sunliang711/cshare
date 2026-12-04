@@ -31,6 +31,7 @@ export interface SystemSettings {
   has_client_jwt_secret: boolean
   audit_client_ops: boolean
   audit_retention_days: number
+  cron_timezone: string
 }
 
 export interface AuditLog {

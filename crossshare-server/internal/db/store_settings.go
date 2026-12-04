@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"crossshare-server/internal/crypto"
@@ -46,10 +47,15 @@ func (s *Store) GetSystemSettings(ctx context.Context, cipher *crypto.Cipher) (S
 			_ = json.Unmarshal([]byte(v), &settings.AuditClientOps)
 		case "audit_retention_days":
 			_ = json.Unmarshal([]byte(v), &settings.AuditRetentionDays)
+		case "cron_timezone":
+			_ = json.Unmarshal([]byte(v), &settings.CronTimezone)
 		}
 	}
 	if err := rows.Err(); err != nil {
 		return settings, err
+	}
+	if strings.TrimSpace(settings.CronTimezone) == "" {
+		settings.CronTimezone = DefaultSystemSettings().CronTimezone
 	}
 
 	if encSecret != "" {
@@ -90,6 +96,7 @@ func (s *Store) UpdateSystemSettings(ctx context.Context, cipher *crypto.Cipher,
 		"client_jwt_secret_encrypted": encSecret,
 		"audit_client_ops":            settings.AuditClientOps,
 		"audit_retention_days":        settings.AuditRetentionDays,
+		"cron_timezone":               settings.CronTimezone,
 	}
 
 	now := time.Now().UTC()

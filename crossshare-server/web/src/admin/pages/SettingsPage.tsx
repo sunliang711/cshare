@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
-import { KeyRound, RefreshCw, Save, Shield } from 'lucide-react'
+import { Clock, KeyRound, RefreshCw, Save, Shield } from 'lucide-react'
 import { api, formatBytes } from '../api'
 import { LoadingState } from '../components/Feedback'
 import { SecretField } from '../components/SecretField'
@@ -12,6 +12,20 @@ interface UnitOption {
   label: string
   factor: number
 }
+
+const COMMON_TIMEZONES = [
+  'UTC',
+  'Asia/Shanghai',
+  'Asia/Singapore',
+  'Asia/Tokyo',
+  'Asia/Hong_Kong',
+  'Asia/Seoul',
+  'Europe/London',
+  'Europe/Berlin',
+  'America/New_York',
+  'America/Los_Angeles',
+  'Australia/Sydney',
+]
 
 function pickBestUnit(raw: number, units: UnitOption[]): UnitOption {
   if (raw > 0) {
@@ -132,6 +146,7 @@ export const SettingsPage: React.FC = () => {
     has_client_jwt_secret: false,
     audit_client_ops: true,
     audit_retention_days: 90,
+    cron_timezone: 'UTC',
   })
   const [jwtSecretInput, setJwtSecretInput] = useState('')
   const [clearJwtSecret, setClearJwtSecret] = useState(false)
@@ -180,6 +195,7 @@ export const SettingsPage: React.FC = () => {
         client_auth_enable: form.client_auth_enable,
         audit_client_ops: form.audit_client_ops,
         audit_retention_days: Number(form.audit_retention_days),
+        cron_timezone: (form.cron_timezone || '').trim(),
       }
       if (clearJwtSecret) {
         payload.clear_client_jwt_secret = true
@@ -394,6 +410,35 @@ export const SettingsPage: React.FC = () => {
                   onChange={(e) => setForm((f) => ({ ...f, audit_retention_days: Number(e.target.value) }))}
                   className="w-40 px-3 py-2 border rounded-xl text-xs"
                 />
+              </div>
+            </div>
+
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-4">
+              <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-slate-100">
+                <Clock className="w-4 h-4 text-indigo-500" />
+                <h2>{t('settings.cronTitle')}</h2>
+              </div>
+              <div>
+                <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  {t('settings.cronTimezone')}
+                </label>
+                <input
+                  type="text"
+                  list="cron-timezone-presets"
+                  required
+                  value={form.cron_timezone}
+                  placeholder={t('settings.cronTimezonePlaceholder')}
+                  onChange={(e) => setForm((f) => ({ ...f, cron_timezone: e.target.value }))}
+                  className="w-full max-w-xs px-3 py-2 border rounded-xl text-xs font-mono"
+                />
+                <datalist id="cron-timezone-presets">
+                  {COMMON_TIMEZONES.map((tz) => (
+                    <option key={tz} value={tz} />
+                  ))}
+                </datalist>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5 leading-5">
+                  {t('settings.cronTimezoneTip')}
+                </p>
               </div>
             </div>
           </div>

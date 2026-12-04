@@ -42,6 +42,7 @@ type SystemSettings struct {
 	HasClientJWTSecret bool   `json:"has_client_jwt_secret"`
 	AuditClientOps     bool   `json:"audit_client_ops"`
 	AuditRetentionDays int    `json:"audit_retention_days"`
+	CronTimezone       string `json:"cron_timezone"`
 }
 
 func DefaultSystemSettings() SystemSettings {
@@ -58,6 +59,7 @@ func DefaultSystemSettings() SystemSettings {
 		HasClientJWTSecret: false,
 		AuditClientOps:     true,
 		AuditRetentionDays: 90,
+		CronTimezone:       "UTC",
 	}
 }
 

@@ -19,6 +19,7 @@ import (
 	"crossshare-server/internal/middleware"
 	"crossshare-server/internal/migration"
 	"crossshare-server/internal/scheduler"
+	"crossshare-server/internal/settings"
 	"crossshare-server/internal/storage"
 )
 
@@ -57,9 +58,10 @@ func (h *AdminHandler) DashboardSummary(c *gin.Context) {
 		snapshots = []db.StatsSnapshot{}
 	}
 
+	cronLoc, _ := h.cronLocation()
 	jobs, _ := h.store.ListCronJobs(ctx)
 	for i := range jobs {
-		jobs[i] = sanitizeCronJobDTO(jobs[i])
+		jobs[i] = sanitizeCronJobDTO(jobs[i], cronLoc)
 	}
 
 	recentLogs, _, _ := h.store.ListAuditLogs(ctx, db.AuditFilter{Limit: 8})
@@ -128,6 +130,7 @@ func (h *AdminHandler) UpdateSettings(c *gin.Context) {
 		ClearClientJWTSecret bool    `json:"clear_client_jwt_secret"`
 		AuditClientOps       bool    `json:"audit_client_ops"`
 		AuditRetentionDays   int     `json:"audit_retention_days"`
+		CronTimezone         *string `json:"cron_timezone"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		writeAdminError(c, http.StatusBadRequest, "invalid_json", err.Error())
@@ -147,6 +150,10 @@ func (h *AdminHandler) UpdateSettings(c *gin.Context) {
 		ClientJWTSecret:    existing.ClientJWTSecret,
 		AuditClientOps:     req.AuditClientOps,
 		AuditRetentionDays: req.AuditRetentionDays,
+		CronTimezone:       existing.CronTimezone,
+	}
+	if req.CronTimezone != nil {
+		next.CronTimezone = strings.TrimSpace(*req.CronTimezone)
 	}
 
 	if req.ClearClientJWTSecret {
@@ -184,6 +191,7 @@ func (h *AdminHandler) UpdateSettings(c *gin.Context) {
 			"has_client_jwt_secret": next.ClientJWTSecret != "",
 			"audit_client_ops":      next.AuditClientOps,
 			"audit_retention_days":  next.AuditRetentionDays,
+			"cron_timezone":         next.CronTimezone,
 		},
 	})
 	c.JSON(http.StatusOK, h.settings.Get())
@@ -267,12 +275,21 @@ func (h *AdminHandler) ExportAuditLogs(c *gin.Context) {
 
 // --- Cron Jobs ---
 
-func sanitizeCronJobDTO(j db.CronJob) db.CronJob {
+func (h *AdminHandler) cronLocation() (*time.Location, string) {
+	if h.settings != nil {
+		if loc, tz, err := settings.ParseCronTimezone(h.settings.Get().CronTimezone); err == nil {
+			return loc, tz
+		}
+	}
+	return time.UTC, db.DefaultSystemSettings().CronTimezone
+}
+
+func sanitizeCronJobDTO(j db.CronJob, loc *time.Location) db.CronJob {
 	j.DefaultSchedule = scheduler.DefaultScheduleFor(j.JobKey)
 	if j.TimeoutSec <= 0 {
 		j.TimeoutSec = scheduler.DefaultTimeoutFor(j.JobKey)
 	}
-	if next, err := scheduler.PreviewCron(j.CronExpr, 5); err == nil {
+	if next, err := scheduler.PreviewCronInLocation(j.CronExpr, 5, loc); err == nil {
 		j.NextRuns = next
 	} else {
 		j.NextRuns = []time.Time{}
@@ -289,10 +306,11 @@ func (h *AdminHandler) ListCronJobs(c *gin.Context) {
 		writeAdminError(c, http.StatusInternalServerError, "list_failed", err.Error())
 		return
 	}
+	loc, tz := h.cronLocation()
 	for i := range jobs {
-		jobs[i] = sanitizeCronJobDTO(jobs[i])
+		jobs[i] = sanitizeCronJobDTO(jobs[i], loc)
 	}
-	c.JSON(http.StatusOK, gin.H{"items": jobs})
+	c.JSON(http.StatusOK, gin.H{"items": jobs, "timezone": tz})
 }
 
 func (h *AdminHandler) PreviewCronSchedule(c *gin.Context) {
@@ -308,12 +326,13 @@ func (h *AdminHandler) PreviewCronSchedule(c *gin.Context) {
 	if expr == "" {
 		expr = strings.TrimSpace(req.CronExpr)
 	}
-	times, err := scheduler.PreviewCron(expr, 5)
+	loc, tz := h.cronLocation()
+	times, err := scheduler.PreviewCronInLocation(expr, 5, loc)
 	if err != nil {
 		writeAdminError(c, http.StatusBadRequest, "invalid_cron", fmt.Sprintf("invalid cron expression: %v", err))
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"next_runs": times})
+	c.JSON(http.StatusOK, gin.H{"next_runs": times, "timezone": tz})
 }
 
 func (h *AdminHandler) RevealCronJobSecrets(c *gin.Context) {
@@ -432,7 +451,8 @@ func (h *AdminHandler) UpdateCronJob(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"status": "updated"})
 		return
 	}
-	c.JSON(http.StatusOK, sanitizeCronJobDTO(*updated))
+	loc, _ := h.cronLocation()
+	c.JSON(http.StatusOK, sanitizeCronJobDTO(*updated, loc))
 }
 
 func (h *AdminHandler) RunCronJob(c *gin.Context) {

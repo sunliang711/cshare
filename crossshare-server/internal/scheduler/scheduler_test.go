@@ -122,3 +122,53 @@ func TestBuiltinJobsAndSafekeepBackup(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, summary.Encrypted)
 }
+
+func TestPreviewCronInLocationAndTimezoneHotReload(t *testing.T) {
+	shanghai, err := time.LoadLocation("Asia/Shanghai")
+	require.NoError(t, err)
+
+	base := time.Date(2026, 5, 1, 10, 0, 0, 0, time.UTC)
+	utcRuns, err := previewCronFrom("0 2 * * *", 2, time.UTC, base)
+	require.NoError(t, err)
+	require.Len(t, utcRuns, 2)
+	assert.Equal(t, time.Date(2026, 5, 2, 2, 0, 0, 0, time.UTC), utcRuns[0])
+
+	shRuns, err := previewCronFrom("0 2 * * *", 2, shanghai, base)
+	require.NoError(t, err)
+	require.Len(t, shRuns, 2)
+	// 2026-05-01 10:00 UTC is 18:00 Asia/Shanghai; next 02:00 Asia/Shanghai is 2026-05-02 02:00+08:00 == 2026-05-01 18:00 UTC.
+	assert.Equal(t, time.Date(2026, 5, 1, 18, 0, 0, 0, time.UTC), shRuns[0])
+
+	dir := t.TempDir()
+	key, err := crypto.LoadOrGenerateMasterKey(dir, "")
+	require.NoError(t, err)
+	cipher, err := crypto.NewCipher(key)
+	require.NoError(t, err)
+	store, err := db.Open(filepath.Join(dir, "crossshare.db"), dir)
+	require.NoError(t, err)
+	defer store.Close()
+
+	mgr, err := settings.NewManager(store, cipher)
+	require.NoError(t, err)
+	p2p := service.NewP2PService(zerolog.Nop())
+	eng := NewEngine(store, nil, p2p, mgr, nil, cipher, nil, safekeep.NewClient(), zerolog.Nop())
+	require.NoError(t, eng.Start())
+	defer eng.Stop()
+
+	assert.Equal(t, "UTC", eng.Timezone())
+	jobUTC, err := store.GetCronJobByKey(context.Background(), "cleanup_audit_logs")
+	require.NoError(t, err)
+	require.NotNil(t, jobUTC.NextRunAt)
+	assert.Equal(t, 2, jobUTC.NextRunAt.UTC().Hour())
+
+	next := mgr.Get()
+	next.CronTimezone = "Asia/Shanghai"
+	require.NoError(t, mgr.Update(context.Background(), next, "admin"))
+
+	assert.Equal(t, "Asia/Shanghai", eng.Timezone())
+	jobSH, err := store.GetCronJobByKey(context.Background(), "cleanup_audit_logs")
+	require.NoError(t, err)
+	require.NotNil(t, jobSH.NextRunAt)
+	assert.Equal(t, 2, jobSH.NextRunAt.In(shanghai).Hour())
+	assert.Equal(t, 18, jobSH.NextRunAt.UTC().Hour())
+}
