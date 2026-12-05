@@ -3,6 +3,7 @@ import { Clock, KeyRound, RefreshCw, Save, Shield } from 'lucide-react'
 import { api, formatBytes } from '../api'
 import { LoadingState } from '../components/Feedback'
 import { SecretField } from '../components/SecretField'
+import { Select } from '../components/Select'
 import { TimezoneSelect } from '../components/TimezoneSelect'
 import { useToast } from '../components/Toast'
 import { useI18n } from '../contexts/I18nContext'
@@ -26,12 +27,13 @@ function pickBestUnit(raw: number, units: UnitOption[]): UnitOption {
 }
 
 const UnitNumberInput: React.FC<{
+  label: string
   value: number
   syncVersion: number
   units: UnitOption[]
   onChange: (rawValue: number) => void
   preview: string
-}> = ({ value, syncVersion, units, onChange, preview }) => {
+}> = ({ label, value, syncVersion, units, onChange, preview }) => {
   const [unitKey, setUnitKey] = useState<string>(() => pickBestUnit(value, units).key)
   const [text, setText] = useState<string>(() => {
     const best = pickBestUnit(value, units)
@@ -67,10 +69,10 @@ const UnitNumberInput: React.FC<{
           }}
           className="flex-1 min-w-0 px-3 py-2 border rounded-xl text-xs font-mono"
         />
-        <select
+        <Select
+          label={label}
           value={unitKey}
-          onChange={(e) => {
-            const nextKey = e.target.value
+          onChange={(nextKey) => {
             setUnitKey(nextKey)
             const nextUnit = units.find((u) => u.key === nextKey) || units[0]
             const num = Number(text)
@@ -78,14 +80,9 @@ const UnitNumberInput: React.FC<{
               onChange(Math.round(num * nextUnit.factor))
             }
           }}
-          className="w-24 shrink-0 px-2.5 py-2 border rounded-xl text-xs bg-white dark:bg-slate-900"
-        >
-          {units.map((u) => (
-            <option key={u.key} value={u.key}>
-              {u.label}
-            </option>
-          ))}
-        </select>
+          className="w-24 shrink-0"
+          options={units.map((u) => ({ value: u.key, label: u.label }))}
+        />
       </div>
       <div className="text-[11px] text-slate-400 font-mono mt-1">{preview}</div>
     </div>
@@ -228,6 +225,7 @@ export const SettingsPage: React.FC = () => {
                   {t('settings.defaultTtl')}
                 </label>
                 <UnitNumberInput
+                  label={t('settings.defaultTtl')}
                   value={form.default_ttl}
                   syncVersion={syncVersion}
                   units={ttlUnits}
@@ -240,6 +238,7 @@ export const SettingsPage: React.FC = () => {
                   {t('settings.maxTtl')}
                 </label>
                 <UnitNumberInput
+                  label={t('settings.maxTtl')}
                   value={form.max_ttl}
                   syncVersion={syncVersion}
                   units={ttlUnits}
@@ -255,6 +254,7 @@ export const SettingsPage: React.FC = () => {
                   {t('settings.textLimit')}
                 </label>
                 <UnitNumberInput
+                  label={t('settings.textLimit')}
                   value={form.text_json_limit}
                   syncVersion={syncVersion}
                   units={sizeUnits}
@@ -267,6 +267,7 @@ export const SettingsPage: React.FC = () => {
                   {t('settings.filesLimit')}
                 </label>
                 <UnitNumberInput
+                  label={t('settings.filesLimit')}
                   value={form.files_push_limit}
                   syncVersion={syncVersion}
                   units={sizeUnits}

@@ -5,6 +5,7 @@ import { Badge, StatusBadge } from '../components/Badge'
 import { Drawer } from '../components/Drawer'
 import { LoadingState } from '../components/Feedback'
 import { SecretField } from '../components/SecretField'
+import { Select } from '../components/Select'
 import { useToast } from '../components/Toast'
 import { useI18n } from '../contexts/I18nContext'
 import type { TranslationKey } from '../i18n/zh'
@@ -464,24 +465,19 @@ export const CronPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false })
                 <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
                   {t('cron.presetLabel')}
                 </label>
-                <select
+                <Select
+                  label={t('cron.presetLabel')}
                   value={selectedPreset}
-                  onChange={(e) => {
-                    if (e.target.value === 'custom') {
+                  onChange={(value) => {
+                    if (value === 'custom') {
                       setCustomPreset(true)
                     } else {
                       setCustomPreset(false)
-                      setCronExpr(e.target.value)
+                      setCronExpr(value)
                     }
                   }}
-                  className="w-full px-3 py-2 border rounded-lg text-xs"
-                >
-                  {PRESETS.map((p) => (
-                    <option key={p.value} value={p.value}>
-                      {t(p.labelKey)}
-                    </option>
-                  ))}
-                </select>
+                  options={PRESETS.map((p) => ({ value: p.value, label: t(p.labelKey) }))}
+                />
               </div>
               <div>
                 <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
@@ -632,14 +628,15 @@ export const CronPage: React.FC<{ readOnly?: boolean }> = ({ readOnly = false })
                     <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
                       {t('cron.skMode')}
                     </label>
-                    <select
+                    <Select
+                      label={t('cron.skMode')}
                       value={skForm.mode}
-                      onChange={(e) => setSkForm((f) => ({ ...f, mode: e.target.value === 'async' ? 'async' : 'sync' }))}
-                      className="w-full px-3 py-2 border rounded-lg text-xs"
-                    >
-                      <option value="sync">sync</option>
-                      <option value="async">async</option>
-                    </select>
+                      onChange={(value) => setSkForm((f) => ({ ...f, mode: value === 'async' ? 'async' : 'sync' }))}
+                      options={[
+                        { value: 'sync', label: 'sync' },
+                        { value: 'async', label: 'async' },
+                      ]}
+                    />
                   </div>
                 </div>
 

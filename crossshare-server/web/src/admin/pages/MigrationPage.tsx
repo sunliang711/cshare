@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react'
 import { AlertTriangle, Download, FileCheck2, ShieldAlert, Upload } from 'lucide-react'
 import { APIError, api, formatTime } from '../api'
 import { Badge } from '../components/Badge'
+import { Select } from '../components/Select'
 import { useToast } from '../components/Toast'
 import { useI18n } from '../contexts/I18nContext'
 import type { InspectSummary } from '../types'
@@ -257,26 +258,30 @@ export const MigrationPage: React.FC = () => {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                 <div>
                   <label className="block font-medium mb-1">{t('migration.modeLabel')}</label>
-                  <select
+                  <Select
+                    label={t('migration.modeLabel')}
                     value={impMode}
-                    onChange={(e) => setImpMode(e.target.value === 'replace' ? 'replace' : 'merge')}
-                    className="w-full px-2.5 py-1.5 border rounded-lg text-xs"
-                  >
-                    <option value="merge">{t('migration.modeMerge')}</option>
-                    <option value="replace">{t('migration.modeReplace')}</option>
-                  </select>
+                    onChange={(value) => setImpMode(value === 'replace' ? 'replace' : 'merge')}
+                    size="sm"
+                    options={[
+                      { value: 'merge', label: t('migration.modeMerge') },
+                      { value: 'replace', label: t('migration.modeReplace') },
+                    ]}
+                  />
                 </div>
                 {impMode === 'merge' && (
                   <div>
                     <label className="block font-medium mb-1">{t('migration.conflictLabel')}</label>
-                    <select
+                    <Select
+                      label={t('migration.conflictLabel')}
                       value={impConflict}
-                      onChange={(e) => setImpConflict(e.target.value === 'skip' ? 'skip' : 'overwrite')}
-                      className="w-full px-2.5 py-1.5 border rounded-lg text-xs"
-                    >
-                      <option value="overwrite">{t('migration.conflictOverwrite')}</option>
-                      <option value="skip">{t('migration.conflictSkip')}</option>
-                    </select>
+                      onChange={(value) => setImpConflict(value === 'skip' ? 'skip' : 'overwrite')}
+                      size="sm"
+                      options={[
+                        { value: 'overwrite', label: t('migration.conflictOverwrite') },
+                        { value: 'skip', label: t('migration.conflictSkip') },
+                      ]}
+                    />
                   </div>
                 )}
               </div>

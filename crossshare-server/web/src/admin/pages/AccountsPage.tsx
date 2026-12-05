@@ -4,6 +4,7 @@ import { api, APIError, formatTime } from '../api'
 import { Badge } from '../components/Badge'
 import { EmptyState, LoadingState } from '../components/Feedback'
 import { Modal } from '../components/Modal'
+import { Select } from '../components/Select'
 import { useToast } from '../components/Toast'
 import { useI18n } from '../contexts/I18nContext'
 import type { TranslationKey } from '../i18n/zh'
@@ -259,9 +260,16 @@ export const AccountsPage: React.FC<Props> = ({ admin, onAdminUpdate, onSignedOu
           {!editingAdmin && <label className="block space-y-1.5"><span>{t('auth.username')}</span><input required minLength={3} maxLength={64} autoComplete="off" value={accountUser} onChange={(e) => setAccountUser(e.target.value)} className={input} /></label>}
           <label className="block space-y-1.5">
             <span>{t('accounts.role')}</span>
-            <select value={accountRole} disabled={lastAdmin} onChange={(e) => setAccountRole(e.target.value as Admin['role'])} className={input}>
-              <option value="viewer">{t('app.roleViewer')}</option><option value="admin">{t('app.roleAdmin')}</option>
-            </select>
+            <Select
+              label={t('accounts.role')}
+              value={accountRole}
+              disabled={lastAdmin}
+              onChange={(value) => setAccountRole(value as Admin['role'])}
+              options={[
+                { value: 'viewer', label: t('app.roleViewer') },
+                { value: 'admin', label: t('app.roleAdmin') },
+              ]}
+            />
           </label>
           {editingAdmin && <label className="flex items-center gap-2"><input type="checkbox" checked={accountActive} disabled={lastAdmin || editingAdmin.id === admin.id} onChange={(e) => setAccountActive(e.target.checked)} />{t('common.enable')}</label>}
           {lastAdmin && <p className="text-slate-500">{t('accounts.lastAdmin')}</p>}

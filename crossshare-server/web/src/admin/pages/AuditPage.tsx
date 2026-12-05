@@ -4,6 +4,7 @@ import { api, formatTime } from '../api'
 import { Badge, StatusBadge } from '../components/Badge'
 import { Drawer } from '../components/Drawer'
 import { EmptyState, LoadingState } from '../components/Feedback'
+import { Select } from '../components/Select'
 import { useToast } from '../components/Toast'
 import { useI18n } from '../contexts/I18nContext'
 import type { AuditLog } from '../types'
@@ -131,60 +132,58 @@ export const AuditPage: React.FC = () => {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <div>
             <label className="block text-[11px] font-medium text-slate-500 mb-1">{t('audit.actorType')}</label>
-            <select
+            <Select
+              label={t('audit.actorType')}
               value={actorType}
-              onChange={(e) => {
-                setActorType(e.target.value)
+              onChange={(value) => {
+                setActorType(value)
                 setPage(0)
               }}
-              className="w-full px-3 py-1.5 border rounded-lg text-xs"
-            >
-              <option value="">{t('common.all')}</option>
-              <option value="client">{t('audit.actorClient')}</option>
-              <option value="admin">{t('audit.actorAdmin')}</option>
-              <option value="system">{t('audit.actorSystem')}</option>
-            </select>
+              size="sm"
+              options={[
+                { value: '', label: t('common.all') },
+                { value: 'client', label: t('audit.actorClient') },
+                { value: 'admin', label: t('audit.actorAdmin') },
+                { value: 'system', label: t('audit.actorSystem') },
+              ]}
+            />
           </div>
           <div>
             <label className="block text-[11px] font-medium text-slate-500 mb-1">{t('audit.action')}</label>
-            <select
+            <Select
+              label={t('audit.action')}
               value={action}
-              onChange={(e) => {
-                setAction(e.target.value)
+              onChange={(value) => {
+                setAction(value)
                 setPage(0)
               }}
-              className="w-full px-3 py-1.5 border rounded-lg text-xs"
-            >
-              <option value="">{t('common.all')}</option>
-              <option value="push.text">push.text</option>
-              <option value="push.binary">push.binary</option>
-              <option value="push.files">push.files</option>
-              <option value="pull">pull</option>
-              <option value="delete">delete</option>
-              <option value="p2p.session.create">p2p.session.create</option>
-              <option value="p2p.session.close">p2p.session.close</option>
-              <option value="admin.login">admin.login</option>
-              <option value="settings.update">settings.update</option>
-              <option value="cron.update">cron.update</option>
-              <option value="cron.run">cron.run</option>
-              <option value="migration.export">migration.export</option>
-              <option value="migration.import">migration.import</option>
-            </select>
+              size="sm"
+              options={[
+                { value: '', label: t('common.all') },
+                ...[
+                  'push.text', 'push.binary', 'push.files', 'pull', 'delete',
+                  'p2p.session.create', 'p2p.session.close', 'admin.login',
+                  'settings.update', 'cron.update', 'cron.run', 'migration.export', 'migration.import',
+                ].map((value) => ({ value, label: value })),
+              ]}
+            />
           </div>
           <div>
             <label className="block text-[11px] font-medium text-slate-500 mb-1">{t('audit.status')}</label>
-            <select
+            <Select
+              label={t('audit.status')}
               value={status}
-              onChange={(e) => {
-                setStatus(e.target.value)
+              onChange={(value) => {
+                setStatus(value)
                 setPage(0)
               }}
-              className="w-full px-3 py-1.5 border rounded-lg text-xs"
-            >
-              <option value="">{t('common.all')}</option>
-              <option value="success">{t('audit.statusSuccess')}</option>
-              <option value="failure">{t('audit.statusFailure')}</option>
-            </select>
+              size="sm"
+              options={[
+                { value: '', label: t('common.all') },
+                { value: 'success', label: t('audit.statusSuccess') },
+                { value: 'failure', label: t('audit.statusFailure') },
+              ]}
+            />
           </div>
           <div>
             <label className="block text-[11px] font-medium text-slate-500 mb-1">{t('audit.shareKey')}</label>
