@@ -12,7 +12,32 @@ permissions:
   packages: write
 
 jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: crossshare-server/web/package-lock.json
+
+      - name: Build Web Assets
+        working-directory: crossshare-server/web
+        run: |
+          npm ci --prefer-offline --no-audit --no-fund
+          npm run build
+
+      # 前端产物与目标平台无关，供所有服务端构建复用。
+      - uses: actions/upload-artifact@v6
+        with:
+          name: crossshare-web-dist
+          path: crossshare-server/web/dist
+          if-no-files-found: error
+
   build:
+    needs: web
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -32,17 +57,10 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - uses: actions/setup-node@v4
+      - uses: actions/download-artifact@v8
         with:
-          node-version: "22"
-          cache: "npm"
-          cache-dependency-path: crossshare-server/web/package-lock.json
-
-      - name: Build Web Assets
-        working-directory: crossshare-server/web
-        run: |
-          npm ci
-          npm run build
+          name: crossshare-web-dist
+          path: crossshare-server/web/dist
 
       - uses: actions/setup-go@v6
         with:
@@ -71,6 +89,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
+          pattern: crossshare-server-*
           merge-multiple: true
 
       - name: Generate checksums
@@ -93,6 +112,7 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
+          pattern: crossshare-server-linux-*
           merge-multiple: true
 
       - name: Prepare binaries for Docker build
@@ -123,7 +143,10 @@ jobs:
         with:
           context: crossshare-server
           file: crossshare-server/Dockerfile
+          target: prebuilt
           platforms: linux/amd64,linux/arm64
+          cache-from: type=registry,ref=${{ steps.meta.outputs.image }}:buildcache
+          cache-to: type=registry,ref=${{ steps.meta.outputs.image }}:buildcache,mode=max
           push: true
           tags: |
             ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.version }}

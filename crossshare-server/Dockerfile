@@ -22,11 +22,19 @@ RUN if [ -f build/crossshare-server-linux-${TARGETARCH} ]; then \
     fi
 
 # --- Runtime stage ---
-FROM alpine:3.21
+FROM alpine:3.21 AS runtime-base
 RUN apk add --no-cache ca-certificates tzdata && mkdir -p /data
-COPY --from=builder /crossshare-server /usr/local/bin/crossshare-server
 COPY config.yaml /etc/crossshare/config.yaml
 ENV CS_SERVER_DATA_DIR=/data
 VOLUME ["/data"]
 EXPOSE 10431
 ENTRYPOINT ["crossshare-server"]
+
+# CI 直接打包已编译的程序，跳过前端和 Go 构建阶段。
+FROM runtime-base AS prebuilt
+ARG TARGETARCH
+COPY --chmod=755 build/crossshare-server-linux-${TARGETARCH} /usr/local/bin/crossshare-server
+
+# 默认仍从源码构建，支持本地直接执行 docker build。
+FROM runtime-base AS final
+COPY --from=builder /crossshare-server /usr/local/bin/crossshare-server
