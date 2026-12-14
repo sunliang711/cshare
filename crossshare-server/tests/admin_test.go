@@ -130,6 +130,16 @@ func TestClientWorksBeforeAdminInitialized(t *testing.T) {
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &st))
 	assert.False(t, st.Initialized)
 
+	// Public client config exposes server default transfer mode even before admin setup
+	wCfg := doRequest(h.router, "GET", "/api/v1/config", nil, nil)
+	require.Equal(t, http.StatusOK, wCfg.Code)
+	cfgResp := parseResponse(t, wCfg)
+	var cfgData struct {
+		DefaultTransferMode string `json:"default_transfer_mode"`
+	}
+	require.NoError(t, json.Unmarshal(cfgResp.Data, &cfgData))
+	assert.Equal(t, db.TransferModeServer, cfgData.DefaultTransferMode)
+
 	// Client push & pull must still succeed without admin initialized
 	key := pushTextHelper(t, h.router, "works without admin setup")
 	wPull := doRequest(h.router, "GET", "/api/v1/pull/"+key, nil, map[string]string{"Accept": "application/json"})
@@ -191,20 +201,48 @@ func TestAdminEndToEndFlow(t *testing.T) {
 	require.NotEmpty(t, genRes.Secret)
 
 	updSettings, _ := json.Marshal(map[string]any{
-		"default_ttl":          900,
-		"max_ttl":              86400,
-		"text_json_limit":      1048576,
-		"files_push_limit":     20971520,
-		"max_files_per_push":   20,
-		"ratelimit_enable":     true,
-		"ratelimit_rpm":        100,
-		"client_auth_enable":   true,
-		"client_jwt_secret":    genRes.Secret,
-		"audit_client_ops":     true,
-		"audit_retention_days": 90,
+		"default_ttl":           900,
+		"max_ttl":               86400,
+		"text_json_limit":       1048576,
+		"files_push_limit":      20971520,
+		"max_files_per_push":    20,
+		"ratelimit_enable":      true,
+		"ratelimit_rpm":         100,
+		"client_auth_enable":    true,
+		"client_jwt_secret":     genRes.Secret,
+		"audit_client_ops":      true,
+		"audit_retention_days":  90,
+		"default_transfer_mode": "smart",
 	})
 	wSet := doAdminReq(h.router, "PUT", "/admin/api/v1/settings", bytes.NewReader(updSettings), cookies, map[string]string{"Content-Type": "application/json"})
 	require.Equal(t, http.StatusOK, wSet.Code)
+
+	// Invalid default_transfer_mode rejected
+	badSettings, _ := json.Marshal(map[string]any{
+		"default_ttl":           900,
+		"max_ttl":               86400,
+		"text_json_limit":       1048576,
+		"files_push_limit":      20971520,
+		"max_files_per_push":    20,
+		"ratelimit_enable":      true,
+		"ratelimit_rpm":         100,
+		"client_auth_enable":    true,
+		"audit_client_ops":      true,
+		"audit_retention_days":  90,
+		"default_transfer_mode": "invalid",
+	})
+	wBadSet := doAdminReq(h.router, "PUT", "/admin/api/v1/settings", bytes.NewReader(badSettings), cookies, map[string]string{"Content-Type": "application/json"})
+	assert.Equal(t, http.StatusBadRequest, wBadSet.Code)
+
+	// Public /api/v1/config remains readable without client JWT and hot-reloads default_transfer_mode
+	wCfg := doRequest(h.router, "GET", "/api/v1/config", nil, nil)
+	require.Equal(t, http.StatusOK, wCfg.Code)
+	cfgResp := parseResponse(t, wCfg)
+	var cfgData struct {
+		DefaultTransferMode string `json:"default_transfer_mode"`
+	}
+	require.NoError(t, json.Unmarshal(cfgResp.Data, &cfgData))
+	assert.Equal(t, db.TransferModeSmart, cfgData.DefaultTransferMode)
 
 	// Client push without token now rejected!
 	txtBody, _ := json.Marshal(map[string]any{"text": "denied"})
@@ -308,6 +346,7 @@ func TestAdminEndToEndFlow(t *testing.T) {
 	assert.Equal(t, 900, h2.settingsMgr.Get().DefaultTTL)
 	assert.True(t, h2.settingsMgr.Get().ClientAuthEnable)
 	assert.Equal(t, genRes.Secret, h2.settingsMgr.Get().ClientJWTSecret)
+	assert.Equal(t, db.TransferModeSmart, h2.settingsMgr.Get().DefaultTransferMode)
 
 	// 6. Dashboard summary
 	wDash := doAdminReq(h.router, "GET", "/admin/api/v1/dashboard/summary", nil, cookies, nil)

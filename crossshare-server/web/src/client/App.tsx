@@ -100,7 +100,7 @@ export function App() {
   const [pullMoreOpen, setPullMoreOpen] = useState(false)
 
   const [transferMode, setTransferMode] = useState<'smart' | 'server'>(() =>
-    localStorage.getItem('cs_transfer') === 'server' ? 'server' : 'smart',
+    localStorage.getItem('cs_transfer') === 'smart' ? 'smart' : 'server',
   )
   const [selectedFiles, setSelectedFiles] = useState<File[]>([])
   const [dragOver, setDragOver] = useState(false)
@@ -191,6 +191,26 @@ export function App() {
     localStorage.setItem('cs_lang', lang)
     document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en'
   }, [lang])
+
+  const syncClientConfig = useCallback(async (baseOverride?: string) => {
+    if (localStorage.getItem('cs_transfer')) return
+    try {
+      const base = (baseOverride ?? (localStorage.getItem('cs_server') || defaultServerUrl())).replace(/\/+$/, '')
+      const resp = await fetch(`${base}/api/v1/config`)
+      if (!resp.ok) return
+      const data = await resp.json()
+      const mode = data?.data?.default_transfer_mode
+      if ((mode === 'server' || mode === 'smart') && !localStorage.getItem('cs_transfer')) {
+        setTransferMode(mode)
+      }
+    } catch {
+      // ignore config fetch errors and keep built-in server fallback
+    }
+  }, [])
+
+  useEffect(() => {
+    void syncClientConfig()
+  }, [syncClientConfig])
 
   // Countdown tick
   useEffect(() => {
@@ -1377,6 +1397,7 @@ export function App() {
     setServerUrl(cleanUrl)
     localStorage.setItem('cs_server', cleanUrl)
     localStorage.setItem('cs_token', authToken)
+    void syncClientConfig(cleanUrl)
     showToast(t('settingsSaved'), 'success')
   }
 
@@ -1755,7 +1776,7 @@ export function App() {
               <div className="options-bar">
                 <label
                   className="direct-toggle"
-                  title={transferMode === 'smart' ? t('directTransferHint') : t('serverTransfer')}
+                  title={transferMode === 'smart' ? t('directTransferHint') : t('smartTransferDesc')}
                 >
                   <input
                     type="checkbox"
@@ -1776,7 +1797,9 @@ export function App() {
                     <strong className="direct-toggle-title">
                       {transferMode === 'smart' ? t('smartTransfer') : t('serverTransfer')}
                     </strong>
-                    <small className="direct-toggle-desc">{t('smartTransferDesc')}</small>
+                    <small className="direct-toggle-desc">
+                      {transferMode === 'smart' ? t('smartTransferDesc') : t('serverTransferDesc')}
+                    </small>
                   </span>
                 </label>
 

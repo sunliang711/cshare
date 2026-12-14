@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
-import { Clock, KeyRound, RefreshCw, Save, Shield } from 'lucide-react'
+import { ArrowLeftRight, Clock, KeyRound, RefreshCw, Save, Shield } from 'lucide-react'
 import { api, formatBytes } from '../api'
 import { LoadingState } from '../components/Feedback'
 import { SecretField } from '../components/SecretField'
@@ -131,6 +131,7 @@ export const SettingsPage: React.FC = () => {
     audit_client_ops: true,
     audit_retention_days: 90,
     cron_timezone: 'UTC',
+    default_transfer_mode: 'server',
   })
   const [jwtSecretInput, setJwtSecretInput] = useState('')
   const [clearJwtSecret, setClearJwtSecret] = useState(false)
@@ -180,6 +181,7 @@ export const SettingsPage: React.FC = () => {
         audit_client_ops: form.audit_client_ops,
         audit_retention_days: Number(form.audit_retention_days),
         cron_timezone: (form.cron_timezone || '').trim(),
+        default_transfer_mode: form.default_transfer_mode,
       }
       if (clearJwtSecret) {
         payload.clear_client_jwt_secret = true
@@ -212,107 +214,136 @@ export const SettingsPage: React.FC = () => {
       {/* System Settings Form */}
       <form onSubmit={handleSaveSettings} className="space-y-6 text-xs">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Business & Rate Limit */}
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-4">
-            <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-slate-100">
-              <Shield className="w-4 h-4 text-indigo-500" />
-              <h2>{t('settings.businessTitle')}</h2>
-            </div>
+          {/* Business & Rate Limit + Client Transfer */}
+          <div className="space-y-6">
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-4">
+              <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-slate-100">
+                <Shield className="w-4 h-4 text-indigo-500" />
+                <h2>{t('settings.businessTitle')}</h2>
+              </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  {t('settings.defaultTtl')}
-                </label>
-                <UnitNumberInput
-                  label={t('settings.defaultTtl')}
-                  value={form.default_ttl}
-                  syncVersion={syncVersion}
-                  units={ttlUnits}
-                  onChange={(v) => setForm((f) => ({ ...f, default_ttl: v }))}
-                  preview={`= ${form.default_ttl} ${t('unit.second')}`}
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    {t('settings.defaultTtl')}
+                  </label>
+                  <UnitNumberInput
+                    label={t('settings.defaultTtl')}
+                    value={form.default_ttl}
+                    syncVersion={syncVersion}
+                    units={ttlUnits}
+                    onChange={(v) => setForm((f) => ({ ...f, default_ttl: v }))}
+                    preview={`= ${form.default_ttl} ${t('unit.second')}`}
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    {t('settings.maxTtl')}
+                  </label>
+                  <UnitNumberInput
+                    label={t('settings.maxTtl')}
+                    value={form.max_ttl}
+                    syncVersion={syncVersion}
+                    units={ttlUnits}
+                    onChange={(v) => setForm((f) => ({ ...f, max_ttl: v }))}
+                    preview={`= ${form.max_ttl} ${t('unit.second')}`}
+                  />
+                </div>
               </div>
-              <div>
-                <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  {t('settings.maxTtl')}
-                </label>
-                <UnitNumberInput
-                  label={t('settings.maxTtl')}
-                  value={form.max_ttl}
-                  syncVersion={syncVersion}
-                  units={ttlUnits}
-                  onChange={(v) => setForm((f) => ({ ...f, max_ttl: v }))}
-                  preview={`= ${form.max_ttl} ${t('unit.second')}`}
-                />
-              </div>
-            </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  {t('settings.textLimit')}
-                </label>
-                <UnitNumberInput
-                  label={t('settings.textLimit')}
-                  value={form.text_json_limit}
-                  syncVersion={syncVersion}
-                  units={sizeUnits}
-                  onChange={(v) => setForm((f) => ({ ...f, text_json_limit: v }))}
-                  preview={`= ${form.text_json_limit.toLocaleString()} B (${formatBytes(form.text_json_limit)})`}
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    {t('settings.textLimit')}
+                  </label>
+                  <UnitNumberInput
+                    label={t('settings.textLimit')}
+                    value={form.text_json_limit}
+                    syncVersion={syncVersion}
+                    units={sizeUnits}
+                    onChange={(v) => setForm((f) => ({ ...f, text_json_limit: v }))}
+                    preview={`= ${form.text_json_limit.toLocaleString()} B (${formatBytes(form.text_json_limit)})`}
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    {t('settings.filesLimit')}
+                  </label>
+                  <UnitNumberInput
+                    label={t('settings.filesLimit')}
+                    value={form.files_push_limit}
+                    syncVersion={syncVersion}
+                    units={sizeUnits}
+                    onChange={(v) => setForm((f) => ({ ...f, files_push_limit: v }))}
+                    preview={`= ${form.files_push_limit.toLocaleString()} B (${formatBytes(form.files_push_limit)})`}
+                  />
+                </div>
               </div>
-              <div>
-                <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  {t('settings.filesLimit')}
-                </label>
-                <UnitNumberInput
-                  label={t('settings.filesLimit')}
-                  value={form.files_push_limit}
-                  syncVersion={syncVersion}
-                  units={sizeUnits}
-                  onChange={(v) => setForm((f) => ({ ...f, files_push_limit: v }))}
-                  preview={`= ${form.files_push_limit.toLocaleString()} B (${formatBytes(form.files_push_limit)})`}
-                />
-              </div>
-            </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
-              <div>
-                <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  {t('settings.maxFiles')}
-                </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
+                <div>
+                  <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    {t('settings.maxFiles')}
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={form.max_files_per_push}
+                    onChange={(e) => setForm((f) => ({ ...f, max_files_per_push: Number(e.target.value) }))}
+                    className="w-full px-3 py-2 border rounded-xl text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    {t('settings.rateRpm')}
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    disabled={!form.ratelimit_enable}
+                    value={form.ratelimit_rpm}
+                    onChange={(e) => setForm((f) => ({ ...f, ratelimit_rpm: Number(e.target.value) }))}
+                    className="w-full px-3 py-2 border rounded-xl text-xs"
+                  />
+                </div>
+              </div>
+
+              <label className="flex items-center gap-2 pt-1 cursor-pointer">
                 <input
-                  type="number"
-                  min={1}
-                  value={form.max_files_per_push}
-                  onChange={(e) => setForm((f) => ({ ...f, max_files_per_push: Number(e.target.value) }))}
-                  className="w-full px-3 py-2 border rounded-xl text-xs"
+                  type="checkbox"
+                  checked={form.ratelimit_enable}
+                  onChange={(e) => setForm((f) => ({ ...f, ratelimit_enable: e.target.checked }))}
                 />
+                <span className="font-medium">{t('settings.rateEnable')}</span>
+              </label>
+            </div>
+
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-4">
+              <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-slate-100">
+                <ArrowLeftRight className="w-4 h-4 text-indigo-500" />
+                <h2>{t('settings.clientTransferTitle')}</h2>
               </div>
+              <p className="text-slate-500 dark:text-slate-400 leading-5">{t('settings.clientTransferDesc')}</p>
               <div>
                 <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  {t('settings.rateRpm')}
+                  {t('settings.defaultTransferMode')}
                 </label>
-                <input
-                  type="number"
-                  min={1}
-                  disabled={!form.ratelimit_enable}
-                  value={form.ratelimit_rpm}
-                  onChange={(e) => setForm((f) => ({ ...f, ratelimit_rpm: Number(e.target.value) }))}
-                  className="w-full px-3 py-2 border rounded-xl text-xs"
+                <Select
+                  label={t('settings.defaultTransferMode')}
+                  value={form.default_transfer_mode || 'server'}
+                  onChange={(next) =>
+                    setForm((f) => ({
+                      ...f,
+                      default_transfer_mode: next === 'smart' ? 'smart' : 'server',
+                    }))
+                  }
+                  options={[
+                    { value: 'server', label: t('settings.transferModeServer') },
+                    { value: 'smart', label: t('settings.transferModeSmart') },
+                  ]}
                 />
               </div>
             </div>
-
-            <label className="flex items-center gap-2 pt-1 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={form.ratelimit_enable}
-                onChange={(e) => setForm((f) => ({ ...f, ratelimit_enable: e.target.checked }))}
-              />
-              <span className="font-medium">{t('settings.rateEnable')}</span>
-            </label>
           </div>
 
           {/* Client Auth & Audit Policy */}

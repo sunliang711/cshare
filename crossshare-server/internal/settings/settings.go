@@ -61,10 +61,11 @@ func (m *Manager) OnChange(fn func(db.SystemSettings)) {
 }
 
 func (m *Manager) Update(ctx context.Context, next db.SystemSettings, updatedBy string) error {
+	next.CronTimezone = strings.TrimSpace(next.CronTimezone)
+	next.DefaultTransferMode = strings.TrimSpace(next.DefaultTransferMode)
 	if err := validate(next); err != nil {
 		return err
 	}
-	next.CronTimezone = strings.TrimSpace(next.CronTimezone)
 	next.HasClientJWTSecret = next.ClientJWTSecret != ""
 
 	if m.store != nil {
@@ -132,7 +133,20 @@ func validate(s db.SystemSettings) error {
 	if _, _, err := ParseCronTimezone(s.CronTimezone); err != nil {
 		return err
 	}
+	if !IsValidTransferMode(s.DefaultTransferMode) {
+		return fmt.Errorf("default_transfer_mode must be %q or %q", db.TransferModeServer, db.TransferModeSmart)
+	}
 	return nil
+}
+
+// IsValidTransferMode reports whether mode is a supported default client transfer mode.
+func IsValidTransferMode(mode string) bool {
+	switch strings.TrimSpace(mode) {
+	case db.TransferModeServer, db.TransferModeSmart:
+		return true
+	default:
+		return false
+	}
 }
 
 // ParseCronTimezone validates an IANA timezone name (rejecting empty or "Local")
