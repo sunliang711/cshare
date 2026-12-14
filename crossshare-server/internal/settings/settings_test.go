@@ -35,7 +35,6 @@ func TestManagerPersistenceAndHotReload(t *testing.T) {
 	assert.Equal(t, 600, cur.DefaultTTL)
 	assert.False(t, cur.ClientAuthEnable)
 	assert.Equal(t, "UTC", cur.CronTimezone)
-	assert.Equal(t, db.TransferModeServer, cur.DefaultTransferMode)
 
 	next := cur
 	next.DefaultTTL = 1200
@@ -44,14 +43,12 @@ func TestManagerPersistenceAndHotReload(t *testing.T) {
 	next.ClientJWTSecret = "jwt-secret-xyz"
 	next.RateLimitRPM = 45
 	next.CronTimezone = "Asia/Shanghai"
-	next.DefaultTransferMode = db.TransferModeSmart
 
 	require.NoError(t, mgr.Update(context.Background(), next, "admin"))
 	assert.Equal(t, 1200, notified.DefaultTTL)
 	assert.True(t, notified.ClientAuthEnable)
 	assert.Equal(t, "jwt-secret-xyz", notified.ClientJWTSecret)
 	assert.Equal(t, "Asia/Shanghai", notified.CronTimezone)
-	assert.Equal(t, db.TransferModeSmart, notified.DefaultTransferMode)
 
 	// Re-open manager and confirm encrypted secret + settings round-trip
 	mgr2, err := NewManager(store, cipher)
@@ -64,7 +61,6 @@ func TestManagerPersistenceAndHotReload(t *testing.T) {
 	assert.Equal(t, "jwt-secret-xyz", got.ClientJWTSecret)
 	assert.Equal(t, 45, got.RateLimitRPM)
 	assert.Equal(t, "Asia/Shanghai", got.CronTimezone)
-	assert.Equal(t, db.TransferModeSmart, got.DefaultTransferMode)
 }
 
 func TestManagerValidation(t *testing.T) {
@@ -79,11 +75,5 @@ func TestManagerValidation(t *testing.T) {
 		tzCfg := mgr.Get()
 		tzCfg.CronTimezone = badTZ
 		assert.Error(t, mgr.Update(context.Background(), tzCfg, "admin"), "expected error for timezone %q", badTZ)
-	}
-
-	for _, badMode := range []string{"", "   ", "p2p", "direct"} {
-		modeCfg := mgr.Get()
-		modeCfg.DefaultTransferMode = badMode
-		assert.Error(t, mgr.Update(context.Background(), modeCfg, "admin"), "expected error for transfer mode %q", badMode)
 	}
 }

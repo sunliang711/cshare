@@ -49,8 +49,6 @@ func (s *Store) GetSystemSettings(ctx context.Context, cipher *crypto.Cipher) (S
 			_ = json.Unmarshal([]byte(v), &settings.AuditRetentionDays)
 		case "cron_timezone":
 			_ = json.Unmarshal([]byte(v), &settings.CronTimezone)
-		case "default_transfer_mode":
-			_ = json.Unmarshal([]byte(v), &settings.DefaultTransferMode)
 		}
 	}
 	if err := rows.Err(); err != nil {
@@ -58,10 +56,6 @@ func (s *Store) GetSystemSettings(ctx context.Context, cipher *crypto.Cipher) (S
 	}
 	if strings.TrimSpace(settings.CronTimezone) == "" {
 		settings.CronTimezone = DefaultSystemSettings().CronTimezone
-	}
-	settings.DefaultTransferMode = strings.TrimSpace(settings.DefaultTransferMode)
-	if settings.DefaultTransferMode == "" {
-		settings.DefaultTransferMode = DefaultSystemSettings().DefaultTransferMode
 	}
 
 	if encSecret != "" {
@@ -103,7 +97,6 @@ func (s *Store) UpdateSystemSettings(ctx context.Context, cipher *crypto.Cipher,
 		"audit_client_ops":            settings.AuditClientOps,
 		"audit_retention_days":        settings.AuditRetentionDays,
 		"cron_timezone":               settings.CronTimezone,
-		"default_transfer_mode":       settings.DefaultTransferMode,
 	}
 
 	now := time.Now().UTC()

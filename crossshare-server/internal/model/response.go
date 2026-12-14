@@ -49,7 +49,3 @@ type HealthResult struct {
 	Status  string `json:"status"`
 	Time    string `json:"time"`
 }
-
-type ClientConfigResult struct {
-	DefaultTransferMode string `json:"default_transfer_mode"`
-}

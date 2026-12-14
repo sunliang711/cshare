@@ -36,11 +36,10 @@ type Params struct {
 	Version       Version
 	Config        *config.Config
 	Logger        zerolog.Logger
-	Store               *db.Store
-	Settings            *settings.Manager
-	HealthHandler       *handler.HealthHandler
-	ClientConfigHandler *handler.ClientConfigHandler
-	PushHandler         *handler.PushHandler
+	Store         *db.Store
+	Settings      *settings.Manager
+	HealthHandler *handler.HealthHandler
+	PushHandler   *handler.PushHandler
 	PullHandler   *handler.PullHandler
 	P2PHandler    *handler.P2PHandler
 	AdminHandler  *handler.AdminHandler
@@ -66,15 +65,9 @@ func NewRouter(p Params) *gin.Engine {
 
 	authMw := middleware.Auth(p.Settings)
 
-	clientCfgH := p.ClientConfigHandler
-	if clientCfgH == nil {
-		clientCfgH = handler.NewClientConfigHandler(p.Settings)
-	}
-
 	v1 := r.Group("/api/v1")
 	{
 		v1.GET("/health", p.HealthHandler.Health)
-		v1.GET("/config", clientCfgH.GetConfig)
 
 		push := v1.Group("/push")
 		push.Use(authMw)

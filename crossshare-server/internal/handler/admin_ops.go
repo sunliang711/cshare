@@ -131,7 +131,6 @@ func (h *AdminHandler) UpdateSettings(c *gin.Context) {
 		AuditClientOps       bool    `json:"audit_client_ops"`
 		AuditRetentionDays   int     `json:"audit_retention_days"`
 		CronTimezone         *string `json:"cron_timezone"`
-		DefaultTransferMode  *string `json:"default_transfer_mode"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		writeAdminError(c, http.StatusBadRequest, "invalid_json", err.Error())
@@ -149,16 +148,12 @@ func (h *AdminHandler) UpdateSettings(c *gin.Context) {
 		RateLimitRPM:       req.RateLimitRPM,
 		ClientAuthEnable:   req.ClientAuthEnable,
 		ClientJWTSecret:    existing.ClientJWTSecret,
-		AuditClientOps:      req.AuditClientOps,
-		AuditRetentionDays:  req.AuditRetentionDays,
-		CronTimezone:        existing.CronTimezone,
-		DefaultTransferMode: existing.DefaultTransferMode,
+		AuditClientOps:     req.AuditClientOps,
+		AuditRetentionDays: req.AuditRetentionDays,
+		CronTimezone:       existing.CronTimezone,
 	}
 	if req.CronTimezone != nil {
 		next.CronTimezone = strings.TrimSpace(*req.CronTimezone)
-	}
-	if req.DefaultTransferMode != nil {
-		next.DefaultTransferMode = strings.TrimSpace(*req.DefaultTransferMode)
 	}
 
 	if req.ClearClientJWTSecret {
@@ -197,7 +192,6 @@ func (h *AdminHandler) UpdateSettings(c *gin.Context) {
 			"audit_client_ops":      next.AuditClientOps,
 			"audit_retention_days":  next.AuditRetentionDays,
 			"cron_timezone":         next.CronTimezone,
-			"default_transfer_mode": next.DefaultTransferMode,
 		},
 	})
 	c.JSON(http.StatusOK, h.settings.Get())

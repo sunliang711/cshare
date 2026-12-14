@@ -192,26 +192,6 @@ export function App() {
     document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en'
   }, [lang])
 
-  const syncClientConfig = useCallback(async (baseOverride?: string) => {
-    if (localStorage.getItem('cs_transfer')) return
-    try {
-      const base = (baseOverride ?? (localStorage.getItem('cs_server') || defaultServerUrl())).replace(/\/+$/, '')
-      const resp = await fetch(`${base}/api/v1/config`)
-      if (!resp.ok) return
-      const data = await resp.json()
-      const mode = data?.data?.default_transfer_mode
-      if ((mode === 'server' || mode === 'smart') && !localStorage.getItem('cs_transfer')) {
-        setTransferMode(mode)
-      }
-    } catch {
-      // ignore config fetch errors and keep built-in server fallback
-    }
-  }, [])
-
-  useEffect(() => {
-    void syncClientConfig()
-  }, [syncClientConfig])
-
   // Countdown tick
   useEffect(() => {
     if (!countdownExpireAt) return
@@ -1397,7 +1377,6 @@ export function App() {
     setServerUrl(cleanUrl)
     localStorage.setItem('cs_server', cleanUrl)
     localStorage.setItem('cs_token', authToken)
-    void syncClientConfig(cleanUrl)
     showToast(t('settingsSaved'), 'success')
   }
 

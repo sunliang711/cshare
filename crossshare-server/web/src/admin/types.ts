@@ -32,7 +32,6 @@ export interface SystemSettings {
   audit_client_ops: boolean
   audit_retention_days: number
   cron_timezone: string
-  default_transfer_mode: 'server' | 'smart'
 }
 
 export interface AuditLog {

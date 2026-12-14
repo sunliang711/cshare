@@ -15,9 +15,6 @@ var (
 const (
 	RoleAdmin  = "admin"
 	RoleViewer = "viewer"
-
-	TransferModeServer = "server"
-	TransferModeSmart  = "smart"
 )
 
 type Admin struct {
@@ -33,38 +30,36 @@ type Admin struct {
 }
 
 type SystemSettings struct {
-	DefaultTTL          int    `json:"default_ttl"`
-	MaxTTL              int    `json:"max_ttl"`
-	TextJSONLimit       int64  `json:"text_json_limit"`
-	FilesPushLimit      int64  `json:"files_push_limit"`
-	MaxFilesPerPush     int    `json:"max_files_per_push"`
-	RateLimitEnable     bool   `json:"ratelimit_enable"`
-	RateLimitRPM        int    `json:"ratelimit_rpm"`
-	ClientAuthEnable    bool   `json:"client_auth_enable"`
-	ClientJWTSecret     string `json:"-"`
-	HasClientJWTSecret  bool   `json:"has_client_jwt_secret"`
-	AuditClientOps      bool   `json:"audit_client_ops"`
-	AuditRetentionDays  int    `json:"audit_retention_days"`
-	CronTimezone        string `json:"cron_timezone"`
-	DefaultTransferMode string `json:"default_transfer_mode"`
+	DefaultTTL         int    `json:"default_ttl"`
+	MaxTTL             int    `json:"max_ttl"`
+	TextJSONLimit      int64  `json:"text_json_limit"`
+	FilesPushLimit     int64  `json:"files_push_limit"`
+	MaxFilesPerPush    int    `json:"max_files_per_push"`
+	RateLimitEnable    bool   `json:"ratelimit_enable"`
+	RateLimitRPM       int    `json:"ratelimit_rpm"`
+	ClientAuthEnable   bool   `json:"client_auth_enable"`
+	ClientJWTSecret    string `json:"-"`
+	HasClientJWTSecret bool   `json:"has_client_jwt_secret"`
+	AuditClientOps     bool   `json:"audit_client_ops"`
+	AuditRetentionDays int    `json:"audit_retention_days"`
+	CronTimezone       string `json:"cron_timezone"`
 }
 
 func DefaultSystemSettings() SystemSettings {
 	return SystemSettings{
-		DefaultTTL:          600,
-		MaxTTL:              86400,
-		TextJSONLimit:       1 << 20,  // 1 MiB
-		FilesPushLimit:      20 << 20, // 20 MiB
-		MaxFilesPerPush:     20,
-		RateLimitEnable:     true,
-		RateLimitRPM:        20,
-		ClientAuthEnable:    false,
-		ClientJWTSecret:     "",
-		HasClientJWTSecret:  false,
-		AuditClientOps:      true,
-		AuditRetentionDays:  90,
-		CronTimezone:        "UTC",
-		DefaultTransferMode: TransferModeServer,
+		DefaultTTL:         600,
+		MaxTTL:             86400,
+		TextJSONLimit:      1 << 20,  // 1 MiB
+		FilesPushLimit:     20 << 20, // 20 MiB
+		MaxFilesPerPush:    20,
+		RateLimitEnable:    true,
+		RateLimitRPM:       20,
+		ClientAuthEnable:   false,
+		ClientJWTSecret:    "",
+		HasClientJWTSecret: false,
+		AuditClientOps:     true,
+		AuditRetentionDays: 90,
+		CronTimezone:       "UTC",
 	}
 }
 
